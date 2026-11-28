@@ -286,6 +286,8 @@ def build_scene(house, yaw=40.0, roof=False):
                 s.face(((x,y,z),(x+1,y,z+up),
                         (x+1,y+1,z+up),(x,y+1,z)),
                        tint(p["roof"],.88 if x%2 else 1.02),"roof")
+    from worldhouse_decor import decorate_scene
+    decorate_scene(s,house,roof=roof)
     return s
 
 
@@ -302,7 +304,7 @@ def project_xyz(point, yaw=40.0, elevation=36.0):
 
 
 def project_faces(scene, width, height, yaw=40.0, elevation=36.0,
-                  zoom=1.0, pan_x=0.0, pan_y=0.0):
+                  zoom=1.0, pan_x=0.0, pan_y=0.0, include_face=False):
     """Return painter-ordered polygons in screen coordinates, independent of Kivy."""
     if width<=0 or height<=0:
         return []
@@ -322,6 +324,7 @@ def project_faces(scene, width, height, yaw=40.0, elevation=36.0,
         depth=sum(d for _,_,d in projected)/len(projected)
         if not all(isfinite(n) for xy in coords for n in xy):
             continue
-        records.append((depth,coords,face.color,face.category))
+        record=(depth,coords,face.color,face.category)
+        records.append(record+(face,) if include_face else record)
     records.sort(key=lambda t:t[0])
     return records
