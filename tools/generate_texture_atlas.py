@@ -14,6 +14,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
+# Running this file from tools/ must still import the repository-root modules.
+import sys
+sys.path.insert(0, str(ROOT))
 ASSETS = ROOT / "assets"
 # Imported from source so atlas order and Kivy UV lookups can never drift.
 from graphics_materials import ATLAS_NAMES, ATLAS_COLUMNS, ATLAS_ROWS
