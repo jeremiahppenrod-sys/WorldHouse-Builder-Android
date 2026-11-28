@@ -5,6 +5,10 @@ on:
   push:
     branches: [main, master]
 
+concurrency:
+  group: worldhouse-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -44,7 +48,7 @@ jobs:
 
       - name: Run Python model tests
         run: |
-          python -m compileall -q main.py house_model.py world_styles.py tutorial_content.py tutorial_player.py tools/create_walkthrough.py
+          python -m compileall -q main.py house_model.py world_styles.py worldhouse_3d.py tutorial_content.py tutorial_player.py tools/create_walkthrough.py
           python -m unittest discover -s tests -v
 
       - name: Create Android launcher icon
