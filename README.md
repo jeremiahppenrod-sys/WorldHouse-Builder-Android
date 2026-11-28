@@ -2,6 +2,14 @@
 
 A touch-first, **build-only** 2D house-design sandbox, powered by Python and Kivy. This is an original building game inspired by the *type of creative build mode* found in life simulation games, with no copied graphics, music, code, or branded assets.
 
+## 3D building preview (v0.4)
+
+WorldHouse Builder now has a **3D View** control on the bottom toolbar. Tap it to see an original, metre-scaled, low-poly cutaway of the currently selected floor. Drag on the house to **orbit the camera**, use **Zoom + / Zoom -**, optionally toggle the **Roof**, and tap **Edit 2D** to return to precise grid placement. Choosing another editing tool also returns to 2D. Use **Level 1/3** to inspect different floors.
+
+The geometry in `worldhouse_3d.py` is generated from the same floor plan: floor tiles (1 metre per cell), 2.65-metre structural walls, door openings, glass windows, stylized kitchen and bath fixtures, chairs, tables, sofas roughly 1.95m wide, beds about 2.1m long, landscaping and roofs. Front-facing walls are lowered in preview so furniture is visible. All meshes and materials are **original**, using no external model files or copied game art.
+
+**Scope:** This is a low-poly 3D-geometry preview projected through an orbit camera in Kivy's drawing canvas, not photorealistic real-time 3D graphics. It is a first step toward more detailed 3D house-building. 3D mode is a preview; furniture placement and editing occur in the 2D grid. Existing JSON save files remain compatible. Handset launch, performance and touch controls still require testing on an Android phone.
+
 ## In-game video guide and hint bar (Android v0.3)
 
 Tap **Video Guide** on the top toolbar to watch a **24.5-second silent, illustrated walkthrough** inside the game. The guide demonstrates choosing a plan, painting floors, drawing walls and openings, placing furniture, decorating outdoors, moving/rotating objects, and saving the design. It uses original diagrams rather than actual screen-recorded gameplay. Controls include **Replay**, **Pause/Play**, **Next tip**, and **Close**. It works entirely offline.
