@@ -1,6 +1,18 @@
-# WorldHouse Builder — Android v0.2
+# WorldHouse Builder — Android v0.5 (Original Textured 3D)
 
-A touch-first, **build-only** 2D house-design sandbox, powered by Python and Kivy. This is an original building game inspired by the *type of creative build mode* found in life simulation games, with no copied graphics, music, code, or branded assets.
+A touch-first, **build-only** house-design sandbox with precise 2D editing and an orbitable, textured 3D cutaway, powered by Python and Kivy. This is an original building game inspired by the *type of creative build mode* found in life simulation games, with no copied graphics, music, code, or branded assets.
+
+## Original textured 3D graphics upgrade (v0.5)
+
+**New:** Tap **3D View** in the bottom toolbar. Drag on the house to rotate the orthographic camera, use Zoom +/− and Roof, or tap **Edit 2D** for precise construction. Tap **Graphics: Balanced** to cycle through **Detailed**, **Lite**, and **Balanced** graphics. Lite renders fast flat-shaded geometry, Balanced UV-textures floors/walls/landscaping, and Detailed textures all supported objects. The 2D Build Mode, furniture tools, save/load, hints, walkthrough and all three floors remain available.
+
+All visuals are original: `worldhouse_3d.py` builds real xyz geometry using **one tile = one metre**, `worldhouse_decor.py` adds original architectural features, extra furniture parts, flower beds, trees, fences and porches, and `visual_renderer.py` projects those polygon meshes and uses a shared GPU texture atlas. `graphics_materials.py` maps geometry to texture UV coordinates and implements device-friendly rendering budgets. No Sims meshes, textures, characters or copyrighted assets are included.
+
+**Texture generation:** `python tools/generate_texture_atlas.py` uses original, reproducible procedural painting (Pillow at build time) to create 512px and 1024px atlases containing 16 art-directed textures: wood variants, marble, tile, terracotta, concrete, plaster, brick, metal, fabric, grass and water. These are AI-assisted design choices translated into generated source artwork, **not AI image-model outputs**. The APK does not require Pillow or internet access. GitHub Actions produces the texture atlases and packages them automatically.
+
+**Android performance and limitations:** This is a stylized, textured projected-3D renderer, not a photorealistic engine or direct copy of a commercial simulation. It uses low-poly meshes, simple diffuse shading, a lightweight painter-sorted mesh renderer and a shared atlas. 3D mode is an **orbitable preview**, with room editing still performed in 2D. On-device launch, frame rate, texture rendering and touch controls need to be checked on your phone. If graphics perform poorly, switch to Lite.
+
+**Source package:** After each successful GitHub Actions run, download **WorldHouse-3D-v0.5-Source** from its Artifacts. It is a ZIP of all Python source, tests, generated textures and walkthrough assets. The same build also uploads a static PNG preview and a debug Android APK if compilation succeeds.
 
 ## 3D building preview (v0.4)
 
@@ -28,17 +40,17 @@ The walkthrough is generated during GitHub Actions with `python tools/create_wal
 
 ## Status
 
-**Source project prepared and Python model tests passed. No `.apk` binary is included, because the Android SDK/NDK build has not run.** The Python-only house model has unit tests, but device touch controls and packaging are not yet verified on an Android phone.
+The earlier v0.4 source and Android APK build passed GitHub Actions. **The new v0.5 graphics upgrade must pass its own automated build and phone checks.** Source-model and graphics tests verify geometry, UVs, atlas generation and save compatibility; they cannot certify actual Android frame rate or crash-free operation.
 
 ## Make the Android APK with GitHub Actions (no local computer required)
 
 1. Create a GitHub repository named `WorldHouse-Builder-Android` (or use a repository you own).
-2. Upload the **contents of this unzipped directory** to the root of the repository. Keep the `.github/workflows/build-apk.yml` file in that exact location, and keep `assets/icon.png` in its folder.
+2. Upload the **contents of this unzipped directory** to the root of the repository. Keep the `.github/workflows/build-apk.yml` file in that exact location, and keep the `assets/` folder intact. The workflow regenerates the icon, material atlases and walkthrough assets.
 3. Open the repository's **Actions** tab. Choose **Build WorldHouse Android APK**, then **Run workflow**. (A push to `main` or `master` also starts a build automatically.)
 4. After a **successful** build, open its workflow run. Under **Artifacts**, download **WorldHouse-Builder-Android-APK**.
 5. Extract the artifact ZIP to obtain the actual `.apk`; transfer it to the Android device and install it. Only install APKs you built yourself or trust. Your phone may ask for permission to install an APK from the app that opens it.
 
-**Important:** Do not simply rename this project ZIP to `.apk`; that will not work. GitHub Actions must finish compiling first. The workflow can fail if upstream Android/Kivy/Buildozer packages change; review the build log if this occurs. No claim of a successful APK build has been made here.
+**Important:** Do not simply rename this project ZIP to `.apk`; that will not work. GitHub Actions must finish compiling first. The workflow can fail if upstream Android/Kivy/Buildozer packages change; review the build log if this occurs. An APK should be considered ready only when the latest Actions run reports success and uploads its artifact.
 
 On GitHub's mobile website, you might need the browser's desktop site setting to access some Actions controls. To make the hidden `.github` workflow in the browser, create a file with the exact name `.github/workflows/build-apk.yml` and paste the included YAML if the uploader does not preserve hidden folders.
 
