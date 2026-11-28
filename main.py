@@ -21,6 +21,9 @@ from kivy.uix.spinner import Spinner
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.widget import Widget
 
+from tutorial_content import hint_for
+from tutorial_player import WalkthroughPopup
+
 from house_model import House, WIDTH, HEIGHT, MAX_LEVELS, cell_key, edge_key, inside, line_cells, export_svg
 from world_styles import REGIONS, PALETTES, FLOOR_TYPES, WALL_TYPES, ROOF_TYPES, LAYOUT_TYPES, FURNITURE_TYPES, OUTDOOR_TYPES, STYLE_COUNT
 
@@ -387,6 +390,8 @@ class WorldHouseAndroid(App):
         self.picker = {}
         self.style_spinners = {}
         self.status = None
+        self.hint_label = None
+        self.hints_enabled = True
 
     def button(self, text, action, width=82, active=False):
         b = Button(text=text, font_size=dp(13), bold=True,
@@ -418,6 +423,9 @@ class WorldHouseAndroid(App):
         for title,fn,width in [('New',self.new_project,58),('Save',self.save,62),('Load',self.load,62),
                                ('Undo',self.undo,60),('Redo',self.redo,60),('SVG',self.export,57)]:
             nav.add_widget(self.button(title,fn,width))
+        nav.add_widget(self.button('Video Guide', self.open_tutorial, 105))
+        self.hints_button = self.button('Hints: ON', self.toggle_hints, 93)
+        nav.add_widget(self.hints_button)
         nav.add_widget(Label(text='[b]BUILD ONLY[/b]',markup=True,color=rgba(MUTED),font_size=dp(12),size_hint=(None,1),width=dp(100)))
 
         style = self.add_row(base,54,scroll=True)
@@ -453,9 +461,28 @@ class WorldHouseAndroid(App):
         tools.add_widget(self.button('Zoom -',lambda:self.adjust_zoom(-.25),80))
         tools.add_widget(self.button('Zoom +',lambda:self.adjust_zoom(.25),80))
         tools.add_widget(self.button('Center',self.center_view,75))
-        self.status = Label(text='',size_hint_y=None,height=dp(25),font_size=dp(11),color=rgba(MUTED),halign='left',valign='middle',shorten=True)
-        self.status.bind(size=lambda obj,val: setattr(obj,'text_size',val))
-        base.add_widget(self.status)
+        # Persistent, tool-aware hint bar; status messages share this one row.
+        hintbar = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(36),
+                            spacing=dp(7), padding=(dp(7), dp(2)))
+        with hintbar.canvas.before:
+            Color(*rgba(PANEL))
+            hint_background = Rectangle(pos=hintbar.pos, size=hintbar.size)
+        hintbar.bind(pos=lambda obj, *_: setattr(hint_background, 'pos', obj.pos),
+                     size=lambda obj, *_: setattr(hint_background, 'size', obj.size))
+        self.hint_heading = Label(text='TIP', font_size=dp(12), bold=True,
+                                  color=rgba('#64dacc'), size_hint_x=None, width=dp(35))
+        hintbar.add_widget(self.hint_heading)
+        self.hint_label = Label(text='', font_size=dp(12), color=rgba(FG),
+                                halign='left', valign='middle', shorten=True,
+                                size_hint_x=.72)
+        self.hint_label.bind(size=lambda obj, *_: setattr(obj, 'text_size', obj.size))
+        hintbar.add_widget(self.hint_label)
+        self.status = Label(text='', font_size=dp(11), color=rgba(MUTED),
+                            halign='right', valign='middle', shorten=True,
+                            size_hint_x=.28)
+        self.status.bind(size=lambda obj, *_: setattr(obj, 'text_size', obj.size))
+        hintbar.add_widget(self.status)
+        base.add_widget(hintbar)
         self.refresh_palette()
         self.update_status()
         return base
@@ -654,8 +681,22 @@ class WorldHouseAndroid(App):
         self.board.redraw()
 
     def update_status(self, message=None):
+        if self.hint_label is not None:
+            self.hint_label.text = hint_for(self.mode, self.item) if self.hints_enabled else ''
         if self.status is not None:
-            self.status.text = message or f'{self.mode} / {self.item}  |  {self.house.region}  |  {STYLE_COUNT:,} mix-and-match styles  |  drag on canvas to build'
+            self.status.text = message or f'Level {self.house.level+1} | {self.mode}: {self.item}'
+
+    def toggle_hints(self):
+        self.hints_enabled = not self.hints_enabled
+        self.hints_button.text = 'Hints: ON' if self.hints_enabled else 'Hints: OFF'
+        self.hint_heading.text = 'TIP' if self.hints_enabled else 'INFO'
+        self.hint_label.size_hint_x = .72 if self.hints_enabled else 0
+        self.status.size_hint_x = .28 if self.hints_enabled else 1
+        self.update_status()
+
+    def open_tutorial(self):
+        # Video playback uses the offline MP4, with PNG slide fallback.
+        WalkthroughPopup().open()
 
     def on_pause(self):
         # Preserve the user's work on backgrounding the app.
