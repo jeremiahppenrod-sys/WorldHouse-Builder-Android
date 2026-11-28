@@ -2,6 +2,12 @@
 
 A touch-first, **build-only** 2D house-design sandbox, powered by Python and Kivy. This is an original building game inspired by the *type of creative build mode* found in life simulation games, with no copied graphics, music, code, or branded assets.
 
+## In-game video guide and hint bar (Android v0.3)
+
+Tap **Video Guide** on the top toolbar to watch a **24.5-second silent, illustrated walkthrough** inside the game. The guide demonstrates choosing a plan, painting floors, drawing walls and openings, placing furniture, decorating outdoors, moving/rotating objects, and saving the design. It uses original diagrams rather than actual screen-recorded gameplay. Controls include **Replay**, **Pause/Play**, **Next tip**, and **Close**. It works entirely offline.
+
+The walkthrough is generated during GitHub Actions with `python tools/create_walkthrough.py` and bundled as `assets/walkthrough.mp4`. If the phone lacks a compatible Kivy video provider, the game automatically switches to its illustrated step-by-step PNG guide; **Next tip** also opens that mode. The **Hints: ON/OFF** button controls the contextual hint bar at the bottom of the game. Hints change when selecting Floor, Wall, Door, Window, Furniture, Yard, Move, Erase, or Pan; status/save messages remain visible. Video generation uses Pillow and ffmpeg **only on the build runner**, not on the phone.
+
 ## What is here?
 
 - **Top-down 2D build mode:** Paint floors and landscaping, draw walls, place doors and windows, and drag/drop furniture. All art is built from basic rectangles, circles, and lines.
