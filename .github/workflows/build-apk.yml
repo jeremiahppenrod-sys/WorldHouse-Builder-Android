@@ -35,20 +35,34 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             git zip unzip build-essential autoconf libtool pkg-config cmake \
-            automake autopoint gettext zlib1g-dev libffi-dev libltdl-dev libssl-dev \
+            automake autopoint gettext ffmpeg zlib1g-dev libffi-dev libltdl-dev libssl-dev \
             libncurses-dev libncursesw5-dev libtinfo6 libsqlite3-dev liblzma-dev libreadline-dev
           python -m pip install --upgrade pip
           python -m pip install git+https://github.com/kivy/buildozer
-          python -m pip install legacy-cgi setuptools 'cython==0.29.34'
+          python -m pip install legacy-cgi setuptools 'cython==0.29.34' pillow
           buildozer --version
 
       - name: Run Python model tests
         run: |
-          python -m compileall -q main.py house_model.py world_styles.py
+          python -m compileall -q main.py house_model.py world_styles.py tutorial_content.py tutorial_player.py tools/create_walkthrough.py
           python -m unittest discover -s tests -v
 
       - name: Create Android launcher icon
         run: python assets/create_icon.py
+
+      - name: Render offline video walkthrough and fallback frames
+        run: |
+          python tools/create_walkthrough.py
+          test -s assets/walkthrough.mp4
+          test -s assets/tutorial_frames/step_7.png
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 assets/walkthrough.mp4
+
+      - name: Upload tutorial video preview
+        uses: actions/upload-artifact@v7
+        with:
+          name: WorldHouse-Walkthrough-Video
+          path: assets/walkthrough.mp4
+          retention-days: 30
 
       - name: Compile debug Android APK
         run: buildozer -v android debug
