@@ -5,7 +5,7 @@ package.domain = org.worldhousebuilder
 source.dir = .
 source.include_exts = py,kv,png,jpg,jpeg,json,mp4
 source.exclude_dirs = tests,.github,__pycache__,bin,.buildozer
-version = 0.3.0
+version = 0.4.0
 requirements = python3,kivy==2.3.1
 orientation = landscape
 fullscreen = 0
