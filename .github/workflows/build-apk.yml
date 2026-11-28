@@ -48,7 +48,7 @@ jobs:
 
       - name: Run Python model tests
         run: |
-          python -m compileall -q main.py house_model.py world_styles.py worldhouse_3d.py tutorial_content.py tutorial_player.py tools/create_walkthrough.py
+          python -m compileall -q main.py house_model.py world_styles.py worldhouse_3d.py worldhouse_decor.py graphics_materials.py visual_renderer.py tutorial_content.py tutorial_player.py tools/create_walkthrough.py tools/generate_texture_atlas.py tools/generate_preview.py
           python -m unittest discover -s tests -v
 
       - name: Create Android launcher icon
@@ -60,6 +60,39 @@ jobs:
           test -s assets/walkthrough.mp4
           test -s assets/tutorial_frames/step_7.png
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 assets/walkthrough.mp4
+
+      - name: Generate original Android 3D material textures and preview
+        run: |
+          python tools/generate_texture_atlas.py
+          python tools/generate_preview.py
+          test -s assets/material_atlas_512.png
+          test -s assets/material_atlas_1024.png
+          test -s assets/material_manifest.json
+          test -s assets/worldhouse_preview.png
+
+      - name: Package complete WorldHouse 3D source
+        run: |
+          mkdir -p dist
+          zip -q -r dist/WorldHouse-Builder-3D-v0.5-Source.zip \
+            *.py buildozer.spec README.md GITHUB_SETUP.md \
+            assets .github tests tools \
+            -x '*__pycache__*' '*.pyc' '*/.buildozer/*'
+
+      - name: Upload complete 3D source ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: WorldHouse-3D-v0.5-Source
+          path: dist/WorldHouse-Builder-3D-v0.5-Source.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload original 3D preview
+        uses: actions/upload-artifact@v7
+        with:
+          name: WorldHouse-3D-Preview
+          path: assets/worldhouse_preview.png
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload tutorial video preview
         uses: actions/upload-artifact@v7
