@@ -26,6 +26,8 @@ from kivy.uix.widget import Widget
 from tutorial_content import hint_for
 from tutorial_player import WalkthroughPopup
 from worldhouse_3d import build_scene, project_faces
+from visual_renderer import TexturedSceneRenderer
+from graphics_materials import QUALITY_PRESETS
 
 from house_model import House, WIDTH, HEIGHT, MAX_LEVELS, cell_key, edge_key, inside, line_cells, export_svg
 from world_styles import REGIONS, PALETTES, FLOOR_TYPES, WALL_TYPES, ROOF_TYPES, LAYOUT_TYPES, FURNITURE_TYPES, OUTDOOR_TYPES, STYLE_COUNT
@@ -78,6 +80,9 @@ class HouseCanvas(Widget):
         self.held_object = None
         self.is_panning = False
         self.draw_labels = True
+        self.renderer3d = TexturedSceneRenderer()
+        self._scene3d = None
+        self._scene3d_key = None
         self.bind(pos=lambda *_: self.redraw(), size=lambda *_: self.redraw())
 
     def geometry(self):
@@ -162,10 +167,21 @@ class HouseCanvas(Widget):
     def redraw_3d(self):
         """Project original 3D metre-scale mesh faces with movable camera."""
         editor = self.editor
-        scene = build_scene(editor.house, editor.camera_yaw, editor.roof_visible)
-        shapes = project_faces(scene, self.width, self.height,
+        # Cache world geometry between camera movements. Rebuild only after
+        # editing, changing floors/styles, toggling roofs or crossing the
+        # near-wall orientation used for the cutaway.
+        model_key = (editor.scene_revision, editor.house.level,
+                     editor.house.palette, editor.house.wall_material,
+                     editor.house.floor_material, editor.house.roof_material,
+                     editor.roof_visible, int(editor.camera_yaw // 90))
+        if model_key != self._scene3d_key:
+            self._scene3d = build_scene(editor.house, editor.camera_yaw,
+                                        editor.roof_visible)
+            self._scene3d_key = model_key
+        shapes = project_faces(self._scene3d, self.width, self.height,
             yaw=editor.camera_yaw, elevation=editor.camera_elevation,
-            zoom=editor.zoom, pan_x=editor.pan_x, pan_y=editor.pan_y)
+            zoom=editor.zoom, pan_x=editor.pan_x, pan_y=editor.pan_y,
+            include_face=True)
         self.canvas.clear()
         with self.canvas:
             StencilPush()
@@ -173,19 +189,10 @@ class HouseCanvas(Widget):
             StencilUse()
             Color(*rgba('#9cb8c9'))
             Rectangle(pos=self.pos, size=self.size)
-            # Rendering order is painter-sorted by depth in worldhouse_3d.py.
-            for _depth, coords, color, _category in shapes:
-                if all((p[0] < -6 or p[0] > self.width+6 or
-                        p[1] < -6 or p[1] > self.height+6) for p in coords):
-                    continue
-                xy = []
-                for x, y in coords:
-                    xy.extend((self.x+x, self.y+y))
-                Color(*rgba(color))
-                if len(xy) == 8:
-                    Quad(points=xy)
-                else:
-                    Triangle(points=xy)
+            # Shared atlas + GPU triangle meshes, with plain colored geometry
+            # for Lite devices or when texture assets are unavailable.
+            self.renderer3d.draw(shapes, editor.house, self.x, self.y,
+                                 editor.graphics_quality)
             StencilUnUse()
             Rectangle(pos=self.pos, size=self.size)
             StencilPop()
@@ -352,7 +359,8 @@ class HouseCanvas(Widget):
             return True
         x,y,edge = location
         if self.held_object is not None:
-            app.house.move_object(self.held_object,x,y)
+            if app.house.move_object(self.held_object,x,y):
+                app.scene_revision += 1
         elif app.mode not in ('Move','Furniture'):
             if self.touch_last:
                 for cx,cy in line_cells(self.touch_last[0],self.touch_last[1],x,y):
@@ -442,6 +450,8 @@ class WorldHouseAndroid(App):
         self.view3d = False
         self.camera_yaw = 40.0
         self.camera_elevation = 36.0
+        self.graphics_quality = 'Balanced'
+        self.scene_revision = 0
         self.selected_object = None
         self.page = 0
         self.picker = {}
@@ -511,6 +521,8 @@ class WorldHouseAndroid(App):
         tools = self.add_row(base,43,scroll=True)
         self.view3d_button = self.button('3D View',self.toggle_3d,90)
         tools.add_widget(self.view3d_button)
+        self.quality_button = self.button('Graphics: Balanced',self.cycle_graphics,145)
+        tools.add_widget(self.quality_button)
         tools.add_widget(self.button('Floor -',lambda:self.change_level(-1),75))
         self.level_button = self.button('Level 1/3',lambda:self.change_level(1),100)
         tools.add_widget(self.level_button)
@@ -640,6 +652,7 @@ class WorldHouseAndroid(App):
         self.refresh_palette()
 
     def paint(self,x,y,edge):
+        self.scene_revision += 1
         value = self.item
         if self.mode == 'Wall':
             self.house.wall_material = value
@@ -650,6 +663,7 @@ class WorldHouseAndroid(App):
             self.house.place(self.mode,x,y,value=value,edge=edge)
 
     def generate_layout(self):
+        self.scene_revision += 1
         self.house.snapshot()
         self.selected_object = None
         self.house.new_layout(self.house.layout)
@@ -657,6 +671,7 @@ class WorldHouseAndroid(App):
         self.update_status('Generated starter walls and floors. Everything is editable.')
 
     def new_project(self):
+        self.scene_revision += 1
         self.house.snapshot()
         self.house.levels = [dict(floors={},terrain={},edges={},objects=[]) for _ in range(MAX_LEVELS)]
         self.house.level = 0
@@ -679,6 +694,7 @@ class WorldHouseAndroid(App):
                 self.update_status('No saved house yet. Tap Save first.')
                 return
             self.house.load(self.save_file)
+            self.scene_revision += 1
             self.selected_object=None
             self.sync_spinners()
             self.level_button.text=f'Level {self.house.level+1}/{MAX_LEVELS}'
@@ -696,6 +712,7 @@ class WorldHouseAndroid(App):
 
     def undo(self):
         if self.house.undo():
+            self.scene_revision += 1
             self.selected_object=None
             self.sync_spinners()
             self.board.redraw()
@@ -703,6 +720,7 @@ class WorldHouseAndroid(App):
 
     def redo(self):
         if self.house.redo():
+            self.scene_revision += 1
             self.selected_object=None
             self.sync_spinners()
             self.board.redraw()
@@ -712,6 +730,7 @@ class WorldHouseAndroid(App):
         if self.selected_object and self.selected_object in self.house.layer['objects']:
             self.house.snapshot()
             self.house.rotate_object(self.selected_object)
+            self.scene_revision += 1
             self.board.redraw()
             self.update_status('Rotated selected furniture.')
         else:
@@ -726,12 +745,21 @@ class WorldHouseAndroid(App):
 
     def toggle_3d(self):
         self.view3d = not self.view3d
+        self.board._scene3d_key = None
         self.view3d_button.text = 'Edit 2D' if self.view3d else '3D View'
         self.zoom = 1.0
         self.pan_x = self.pan_y = 0.0
         self.board.redraw()
         self.update_status('3D preview: drag to orbit; Edit 2D to place objects.' if self.view3d
                            else '2D editing mode: place and move items on the grid.')
+
+    def cycle_graphics(self):
+        current = QUALITY_PRESETS.index(self.graphics_quality)
+        self.graphics_quality = QUALITY_PRESETS[(current+1)%len(QUALITY_PRESETS)]
+        self.quality_button.text = 'Graphics: '+self.graphics_quality
+        if self.view3d:
+            self.board.redraw()
+        self.update_status('Graphics quality: '+self.graphics_quality)
 
     def toggle_grid(self):
         self.show_grid = not self.show_grid
@@ -754,7 +782,7 @@ class WorldHouseAndroid(App):
 
     def update_status(self, message=None):
         if self.hint_label is not None:
-            self.hint_label.text = ('3D: drag to orbit, Zoom + / -, Roof, or Edit 2D.' if self.view3d
+            self.hint_label.text = ('3D: drag to orbit; Graphics toggles quality; Roof and Zoom control view.' if self.view3d
                                     else hint_for(self.mode, self.item)) if self.hints_enabled else ''
         if self.status is not None:
             self.status.text = message or (f'3D | Level {self.house.level+1} | {int(self.camera_yaw)}deg' if self.view3d
